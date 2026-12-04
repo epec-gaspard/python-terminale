@@ -12,6 +12,49 @@
     ["<", "<"], [">", ">"], ["+", "+"], ["-", "-"], ["*", "*"], ["/", "/"], [",", ","], ["#", "#"]];
 
   /* ------------------------------------------------------------------
+     Exercices supplémentaires (fichiers du dossier supplements/)
+     Écriture abrégée : e (étoiles), titre, enonce, sol, mode, saisies, appels, depart, req.
+  ------------------------------------------------------------------ */
+  const REQUIS = {
+    "for": [/\bfor\b/, "Utiliser une boucle for."],
+    "while": [/\bwhile\b/, "Utiliser une boucle while."],
+    "+": [/\+/, "Faire effectuer le calcul par Python avec +."],
+    "-": [/-/, "Faire effectuer le calcul par Python avec -."],
+    "*": [/\*/, "Faire effectuer le calcul par Python avec *."],
+    "/": [/\//, "Faire effectuer le calcul par Python avec /."],
+    "**": [/\*\*/, "Utiliser l'opérateur **."],
+    "//": [/\/\//, "Utiliser l'opérateur //."],
+    "%": [/%/, "Utiliser l'opérateur %."],
+    "round": [/round\s*\(/, "Utiliser round( )."],
+    "len": [/len\s*\(/, "Utiliser len( )."],
+    "append": [/\.append\s*\(/, "Utiliser append( )."]
+  };
+
+  function cleTitre(t) {
+    return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  }
+
+  COURS.forEach(function (c) {
+    c.supplements = ((window.SUPP || {})[c.id] || []).map(function (x) {
+      const appels = x.appels || [];
+      return {
+        id: c.id + "-x" + x.e + "-" + cleTitre(x.titre),
+        e: x.e,
+        titre: x.titre,
+        enonce: x.enonce,
+        depart: x.depart || "# Écrire le programme ici\n",
+        solution: x.sol,
+        mode: x.mode || "nombres",
+        tests: x.saisies ? x.saisies.map(function (s) { return { entrees: s, appels: appels }; }) : [{ appels: appels }],
+        requis: (x.req || []).map(function (r) {
+          const q = typeof r === "string" ? REQUIS[r] : r;
+          return { motif: q[0], message: q[1] };
+        })
+      };
+    });
+  });
+
+  /* ------------------------------------------------------------------
      Moteur Python (exécuté dans Pyodide)
   ------------------------------------------------------------------ */
   const MOTEUR = String.raw`
@@ -544,18 +587,21 @@ def _verifier_json(code, solution, tests_json, mode):
   ------------------------------------------------------------------ */
   function vueCompetence(i, onglet) {
     const c = COURS[i];
-    const onglets = [["exemples", "Exemples"], ["exercices", "Exercices"], ["test", "Test"]];
+    const onglets = [["exemples", "Exemples"], ["exercices", "Exercices"], ["test", "Test"],
+      ["supplementaires", "Exercices supplémentaires", "Suppléments"]];
     if (!onglets.some(function (o) { return o[0] === onglet; })) onglet = "exemples";
     const corps = h("div", { class: "corps" });
     vue.replaceChildren(
       h("a", { class: "retour", href: "#/" }, "← Compétences"),
       h("h1", null, (i + 1) + ". " + c.titre),
       h("nav", { class: "onglets", "aria-label": "Parties de la compétence" }, onglets.map(function (o) {
-        return h("a", { href: "#/c/" + c.id + "/" + o[0], class: o[0] === onglet ? "actif" : "", "aria-current": o[0] === onglet ? "page" : null }, o[1]);
+        return h("a", { href: "#/c/" + c.id + "/" + o[0], class: o[0] === onglet ? "actif" : "", "aria-current": o[0] === onglet ? "page" : null },
+          o[2] ? [h("span", { class: "long" }, o[1]), h("span", { class: "court" }, o[2])] : o[1]);
       })),
       corps);
     if (onglet === "exemples") rendreExemples(c, corps);
     else if (onglet === "exercices") rendreExercices(c, corps);
+    else if (onglet === "supplementaires") rendreSupplementaires(c, corps);
     else rendreTest(c, i, corps);
     chargerPython().catch(function () { /* signalé au moment de l'exécution */ });
   }
@@ -602,11 +648,13 @@ def _verifier_json(code, solution, tests_json, mode):
     return h("div", { class: "bilan echec" }, h("p", { class: "verdict" }, "Ce n'est pas encore le résultat attendu."), blocs);
   }
 
-  function rendreExercices(c, corps) {
-    const p = profil();
-    c.exercices.forEach(function (exo, n) {
+  function badgeReussi(exo, p) {
+    return h("span", { class: "etat valide", hidden: !p.exos[exo.id] }, "Réussi");
+  }
+
+  /* Énoncé, éditeur, boutons et retours d'un exercice (onglets Exercices et Exercices supplémentaires). */
+  function corpsExercice(exo, p, badge) {
       let echecs = 0;
-      const badge = h("span", { class: "etat valide", hidden: !p.exos[exo.id] }, "Réussi");
       const ed = editeur(p.brouillons[exo.id] != null ? p.brouillons[exo.id] : exo.depart, function (v) {
         p.brouillons[exo.id] = v;
         ecrire();
@@ -615,7 +663,7 @@ def _verifier_json(code, solution, tests_json, mode):
       const retour = h("div", { class: "retour-exo", hidden: true, "aria-live": "polite" });
       const lancer = h("button", { type: "button", class: "bouton clair" }, "Exécuter");
       const controle = h("button", { type: "button", class: "bouton" }, "Vérifier");
-      const indice = h("button", { type: "button", class: "bouton lien" }, "Indice");
+      const indice = h("button", { type: "button", class: "bouton lien", hidden: !exo.indice }, "Indice");
       const correction = h("button", { type: "button", class: "bouton lien", hidden: !(PROF || p.exos[exo.id]) }, "Correction");
       const aide = h("div", { class: "aide", hidden: true });
 
@@ -660,14 +708,56 @@ def _verifier_json(code, solution, tests_json, mode):
         aide.replaceChildren(h("p", { class: "etiquette" }, "Correction"), h("pre", { class: "listing" }, exo.solution));
       });
 
-      corps.append(h("section", { class: "carte" },
-        h("div", { class: "tete-exo" }, h("h2", null, "Exercice " + (n + 1) + " · " + exo.titre), badge),
+      return [
         h("p", { class: "texte", html: exo.enonce }),
         ed.racine,
         h("div", { class: "actions" }, controle, lancer, indice, correction),
-        aide, console_, retour));
+        aide, console_, retour];
+  }
+
+  function rendreExercices(c, corps) {
+    const p = profil();
+    c.exercices.forEach(function (exo, n) {
+      const badge = badgeReussi(exo, p);
+      corps.append(h("section", { class: "carte" },
+        h("div", { class: "tete-exo" }, h("h2", null, "Exercice " + (n + 1) + " · " + exo.titre), badge),
+        corpsExercice(exo, p, badge)));
     });
     corps.append(h("div", { class: "suite" }, h("a", { class: "bouton", href: "#/c/" + c.id + "/test" }, "Passer au test")));
+  }
+
+  /* Exercices supplémentaires : trois niveaux, chaque exercice s'ouvre au clic. */
+  let etoilesChoisies = 1;
+
+  function rendreSupplementaires(c, corps) {
+    const p = profil();
+    const liste = h("div", { class: "replis" });
+    const boutons = [1, 2, 3].map(function (n) {
+      return h("button", {
+        type: "button", "aria-label": "Niveau " + n + " sur 3",
+        onclick: function () { etoilesChoisies = n; montrer(); }
+      }, "★".repeat(n));
+    });
+
+    function montrer() {
+      boutons.forEach(function (b, k) { b.setAttribute("aria-pressed", String(k + 1 === etoilesChoisies)); });
+      const exos = c.supplements.filter(function (x) { return x.e === etoilesChoisies; });
+      liste.replaceChildren.apply(liste, exos.map(function (exo, n) {
+        const badge = badgeReussi(exo, p);
+        const bloc = h("details", { class: "carte repli" },
+          h("summary", { class: "tete-exo" }, h("span", { class: "titre-repli" }, (n + 1) + " · " + exo.titre), badge));
+        let pret = false;
+        bloc.addEventListener("toggle", function () {
+          if (!bloc.open || pret) return;
+          pret = true;
+          bloc.append.apply(bloc, corpsExercice(exo, p, badge));
+        });
+        return bloc;
+      }));
+    }
+
+    corps.append(h("div", { class: "niveaux", role: "group", "aria-label": "Niveau de difficulté" }, boutons), liste);
+    montrer();
   }
 
   /* ---------------------------- Test ---------------------------- */
@@ -813,9 +903,19 @@ def _verifier_json(code, solution, tests_json, mode):
         sorties.push(c.id + " / " + ex.titre + " -> " + JSON.stringify(r.sortie) + (r.erreur ? " ERREUR " + r.erreur.message : ""));
         if (!!r.erreur !== !!ex.erreurAttendue || r.attente != null) anomalies.push("Exemple " + c.id + " / " + ex.titre + " : " + JSON.stringify(r));
       }
-      for (const exo of c.exercices) {
+      [1, 2, 3].forEach(function (n) {
+        const k = c.supplements.filter(function (x) { return x.e === n; }).length;
+        if (k !== 10) anomalies.push("Supplémentaires " + c.id + " niveau " + n + " : " + k + " exercices");
+      });
+      const ids = c.exercices.concat(c.supplements).map(function (x) { return x.id; });
+      if (new Set(ids).size !== ids.length) anomalies.push("Identifiants en double : " + c.id);
+      for (const exo of c.exercices.concat(c.supplements)) {
         const s = await verifier(exo, exo.solution);
         if (!s.ok) anomalies.push("Solution refusée : " + exo.id + " " + JSON.stringify(s));
+        for (const t of exo.tests) {
+          const r = await executer(exo.solution, t.entrees || [], false);
+          if (/\d\.\d{6,}/.test(r.sortie)) anomalies.push("Décimales longues : " + exo.id + " " + JSON.stringify(r.sortie));
+        }
         const d = await verifier(exo, exo.depart);
         const requisDepart = (exo.requis || []).every(function (q) { return q.motif.test(exo.depart.replace(/#.*$/gm, "")); });
         if (d.ok && requisDepart) anomalies.push("Code de départ accepté : " + exo.id);
@@ -833,6 +933,7 @@ def _verifier_json(code, solution, tests_json, mode):
         if (r.erreur || obtenu !== attendu) anomalies.push("Réponse de test fausse : " + c.id + " / " + q.code + " -> " + obtenu + " (prévu " + attendu + ")");
       }
     }
-    return { anomalies: anomalies, sorties: sorties };
+    const supplements = COURS.reduce(function (t, c) { return t + c.supplements.length; }, 0);
+    return { anomalies: anomalies, sorties: sorties, supplements: supplements };
   };
 })();

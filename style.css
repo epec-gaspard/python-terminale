@@ -127,10 +127,28 @@ a.etape:hover { border-color: var(--accent); }
 .retour { display: inline-block; font-size: .92rem; text-decoration: none; margin-bottom: .7rem; }
 .retour:hover { text-decoration: underline; }
 .onglets { display: flex; border-bottom: 1px solid var(--trait); margin-bottom: 1.3rem; }
-.onglets a { flex: 1; text-align: center; padding: .7rem .5rem; text-decoration: none; color: var(--doux); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.onglets a { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; padding: .7rem .5rem; text-decoration: none; color: var(--doux); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .onglets a:hover { color: var(--encre); }
 .onglets a.actif { color: var(--accent); border-bottom-color: var(--accent); }
+.onglets .court { display: none; }
 .tete-exo { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+
+/* Exercices supplémentaires */
+.niveaux { display: flex; border: 1px solid var(--trait); border-radius: 6px; overflow: hidden; background: var(--carte); margin-bottom: 1.1rem; }
+.niveaux button { flex: 1; font: inherit; font-size: 1.05rem; letter-spacing: .18em; min-height: 2.6rem; border: 0; background: none; color: var(--doux); cursor: pointer; }
+.niveaux button + button { border-left: 1px solid var(--trait); }
+.niveaux button:hover { color: var(--accent); }
+.niveaux button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.niveaux button:focus-visible { outline-offset: -3px; }
+.carte.repli { margin-bottom: .6rem; padding-top: 0; padding-bottom: 0; }
+.repli > summary { list-style: none; cursor: pointer; padding: .85rem 0; }
+.repli > summary::-webkit-details-marker { display: none; }
+.carte.repli[open] { padding-bottom: 1.15rem; }
+.repli[open] > summary { border-bottom: 1px solid var(--trait); }
+.titre-repli { font-family: var(--titres); font-size: 1.08rem; font-weight: 600; }
+.titre-repli::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin: 0 .8rem .15rem .15rem; border-right: 2px solid var(--doux); border-bottom: 2px solid var(--doux); transform: rotate(-45deg); transition: transform .15s; }
+.repli[open] .titre-repli::before { transform: rotate(45deg); }
+.repli > summary:hover .titre-repli { color: var(--accent); }
 
 /* Éditeur */
 .editeur { border: 1px solid var(--trait); border-radius: 6px; overflow: hidden; background: #fbfaf7; }
@@ -201,4 +219,7 @@ a.etape:hover { border-color: var(--accent); }
   .marque span { display: none; }
   .etape { gap: .7rem; padding: .75rem .8rem; }
   .suite .bouton { width: 100%; }
+  .onglets a { flex: 1 1 auto; padding: .7rem .25rem; font-size: .92rem; }
+  .onglets .long { display: none; }
+  .onglets .court { display: inline; }
 }
